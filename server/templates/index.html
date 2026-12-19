@@ -1,28 +1,327 @@
 <!doctype html>
-<html lang="zh-CN">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>阅览室 · 座位管理</title>
-<link rel="stylesheet" href="/static/style.css">
-<header><b>阅览室　/　座位管理</b><span id="clock"></span></header>
-<main>
-<section class="hero">
-<div><small>一层自习区　·　座位 01</small>
-<h1 id="state">正在连接</h1><strong id="timer"></strong><p id="session"></p></div>
-<div class="device"><b id="net"></b><p id="sensor"></p>
-<div><i id="lamp"></i><span id="light"></span></div></div>
-</section>
-<section><h2>预约座位</h2>
-<form id="reserve"><label>读者<select id="owner"></select></label>
-<label>开始时间<input type="datetime-local" step="1" id="start"></label>
-<label>时长（秒）<input type="number" min="1" value="120" id="duration" required></label>
-<button>提交预约</button></form>
-<small>留空即从现在开始。签到窗口为 <span id="limit"></span> 秒。</small>
-<div id="upcoming"></div></section>
-<section><h2>演示卡</h2><form id="cards">
-<label>卡 A · UID<input id="a" required></label>
-<label>卡 B · UID<input id="b" required></label>
-<button>保存卡号</button></form><small>输入十六进制 UID，修改只影响后续预约和模拟刷卡。</small></section>
-<section class="history"><div class="bar"><h2>事件记录</h2><input id="query" placeholder="签到、争用、释放或 UID"></div>
-<table><thead><tr><th>时间</th><th>卡号</th><th>事件</th><th>状态变化</th><th>事件 ID</th></tr></thead><tbody id="rows"></tbody></table></section>
-</main><output hidden></output><script src="/static/app.js"></script></html>
+<html lang="zh-CN" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>阅览室 · 座位智能管理终端</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            <path d="M9 7h7M9 11h5"></path>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <strong>阅览室 · 座位智能管理终端</strong>
+          <span class="zone-badge">一层自习区 · 座位 01</span>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <div id="net-pill" class="status-pill is-offline" role="status" aria-live="polite">
+          <span id="net-dot" class="dot" aria-hidden="true"></span>
+          <span id="net">正在连接服务…</span>
+        </div>
+        <time id="clock" class="clock" aria-label="系统时间">--:--:--</time>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="切换深浅色主题" title="切换深浅色主题">
+          <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+          </svg>
+          <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <main class="bento">
+      <!-- Row 1 Left: Hero Status & State Machine Board -->
+      <section class="card card-hero state-verify" id="hero-card" aria-label="当前座位状态与状态机">
+        <div class="hero-top">
+          <div class="hero-eyebrow">
+            <span class="eyebrow">当前座位状态</span>
+            <span id="state-code" class="code-badge">VERIFY</span>
+          </div>
+          <span id="hero-sub" class="subtle-pill">等待硬件同步</span>
+        </div>
+
+        <div class="hero-body">
+          <div class="hero-title-group">
+            <h1 id="state">正在连接</h1>
+            <p id="state-desc" class="state-desc">正在读取后台状态与 B 板传感器数据…</p>
+          </div>
+
+          <div id="countdown-box" class="countdown-box is-idle">
+            <div class="countdown-head">
+              <span id="countdown-label" class="countdown-label">当前无倒计时</span>
+              <span id="countdown-meta" class="countdown-meta">预约或签到后自动计时</span>
+            </div>
+            <div class="countdown-value-row">
+              <strong id="timer" class="countdown-value">--:--</strong>
+              <span id="timer-sec" class="countdown-sec"></span>
+            </div>
+            <div class="progress-track" aria-hidden="true">
+              <div id="countdown-fill" class="progress-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <ol class="stepper" id="stepper" aria-label="五态状态机">
+          <li data-state="FREE">
+            <span class="step-dot" aria-hidden="true"></span>
+            <span class="step-name">可登记</span>
+            <span class="step-code">FREE</span>
+          </li>
+          <li data-state="RESERVED">
+            <span class="step-dot" aria-hidden="true"></span>
+            <span class="step-name">待签到</span>
+            <span class="step-code">RESERVED</span>
+          </li>
+          <li data-state="ACTIVE">
+            <span class="step-dot" aria-hidden="true"></span>
+            <span class="step-name">已登记</span>
+            <span class="step-code">ACTIVE</span>
+          </li>
+          <li data-state="AWAY">
+            <span class="step-dot" aria-hidden="true"></span>
+            <span class="step-name">暂离保留</span>
+            <span class="step-code">AWAY</span>
+          </li>
+          <li data-state="VERIFY">
+            <span class="step-dot" aria-hidden="true"></span>
+            <span class="step-name">待核实</span>
+            <span class="step-code">VERIFY</span>
+          </li>
+        </ol>
+
+        <div id="session-bar" class="session-bar">
+          <div class="meta-item">
+            <span class="meta-label">登记卡号</span>
+            <strong id="session-card" class="meta-value mono">—</strong>
+          </div>
+          <div class="meta-item">
+            <span class="meta-label">落座状态</span>
+            <span id="session-seated" class="mini-pill">—</span>
+          </div>
+          <div class="meta-item meta-wide">
+            <span class="meta-label">使用截止</span>
+            <strong id="session-deadline" class="meta-value">—</strong>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 1 Right: Hardware Telemetry & Live Distance Chart -->
+      <section class="card card-hardware" aria-label="B 板硬件遥测">
+        <div class="card-head">
+          <h2>B 板硬件遥测</h2>
+          <span id="uptime" class="subtle-pill mono">运行 --:--:--</span>
+        </div>
+
+        <div class="hardware-top">
+          <div class="lamp-panel">
+            <div class="lamp-visual">
+              <span id="lamp" class="lamp" aria-hidden="true"></span>
+            </div>
+            <div class="lamp-info">
+              <div class="lamp-title-row">
+                <span class="lamp-heading">RGB 指示灯</span>
+                <span id="lamp-sync" class="mini-pill">未知</span>
+              </div>
+              <div class="lamp-kv">
+                <span>目标 <strong id="lamp-desired">—</strong></span>
+                <span>回读 <strong id="lamp-actual">—</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="sensor-metrics">
+            <div class="metric-box">
+              <span class="meta-label">超声波测距</span>
+              <div class="metric-val-row">
+                <strong id="distance-val" class="metric-value">--</strong>
+                <span id="distance-unit" class="metric-unit">cm</span>
+              </div>
+            </div>
+            <div class="metric-box metric-box-row">
+              <span id="physical-pill" class="mini-pill is-neutral">判定中</span>
+              <div class="streak-row" aria-label="去抖确认计数">
+                <span id="streak-dots" class="streak-dots" aria-hidden="true">
+                  <i></i><i></i><i></i>
+                </span>
+                <span id="streak-text" class="streak-text">0/3</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-panel">
+          <div class="chart-head">
+            <span class="chart-title">实时测距曲线</span>
+            <span class="chart-legend">
+              <span class="legend-threshold">50 cm 阈值线</span>
+              <span id="chart-meta" class="chart-meta">0 样本</span>
+            </span>
+          </div>
+          <div class="chart-frame">
+            <svg id="distance-chart" viewBox="0 0 320 80" preserveAspectRatio="none" role="img" aria-label="实时超声波测距折线图"></svg>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 2 Left: Reservation & Upcoming Queue -->
+      <section class="card card-reserve" aria-label="预约座位">
+        <div class="card-head">
+          <h2>预约座位</h2>
+          <span class="subtle-pill">签到窗口 <strong id="limit">30</strong> 秒</span>
+        </div>
+
+        <form id="reserve" class="reserve-grid">
+          <div class="field">
+            <label for="owner">预约卡号 UID</label>
+            <input id="owner" type="text" class="mono" list="known-cards" placeholder="输入任意 2–20 位十六进制卡号，如 C003" autocomplete="off" required>
+            <datalist id="known-cards"></datalist>
+            <div class="chip-group reader-chips" id="reader-chips" role="group" aria-label="快捷填入卡号"></div>
+          </div>
+
+          <div class="field">
+            <label for="start">开始时间</label>
+            <div class="input-with-action">
+              <input type="datetime-local" step="1" id="start">
+              <button type="button" id="start-now" class="btn-ghost" title="清空开始时间，表示立即开始">立即开始</button>
+            </div>
+            <span class="field-hint">留空即从当前时刻立即生效。</span>
+          </div>
+
+          <div class="field">
+            <label for="duration">使用时长（秒）</label>
+            <div class="duration-row">
+              <input type="number" min="1" value="120" id="duration" required>
+              <div class="chip-group" id="duration-chips" role="group" aria-label="快捷时长">
+                <button type="button" class="chip" data-seconds="30">30s</button>
+                <button type="button" class="chip" data-seconds="60">60s</button>
+                <button type="button" class="chip is-active" data-seconds="120">120s</button>
+                <button type="button" class="chip" data-seconds="300">300s</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="field field-submit">
+            <label class="sr-only">提交</label>
+            <button type="submit" class="btn-primary">提交预约</button>
+          </div>
+        </form>
+
+        <div id="upcoming-wrap" class="upcoming-wrap">
+          <div class="subhead">
+            <span>待签到预约</span>
+            <span id="upcoming-count" class="count-badge">0</span>
+          </div>
+          <div id="upcoming" class="upcoming-list">
+            <p class="empty-hint">暂无待签到预约</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 2 Right: Demo Cards & Indicator Legend -->
+      <section class="card card-cards" aria-label="演示卡配置与灯色说明">
+        <div class="card-head">
+          <h2>常用演示卡</h2>
+          <span class="subtle-pill">十六进制 UID</span>
+        </div>
+
+        <form id="cards" class="cards-form">
+          <div class="cards-inline">
+            <div class="field">
+              <label for="a">卡 A · UID</label>
+              <input id="a" type="text" class="mono" placeholder="例如 A001" autocomplete="off" required>
+            </div>
+            <div class="field">
+              <label for="b">卡 B · UID</label>
+              <input id="b" type="text" class="mono" placeholder="例如 B002" autocomplete="off" required>
+            </div>
+            <button type="submit" class="btn-secondary">保存卡号</button>
+          </div>
+          <span class="field-hint">A/B 仅作快捷填入，预约支持输入任意 2–20 位十六进制卡号。</span>
+        </form>
+
+        <div class="legend-panel">
+          <div class="subhead"><span>灯色语义说明</span></div>
+          <div class="legend-grid">
+            <div class="legend-item">
+              <span class="legend-dot dot-green" aria-hidden="true"></span>
+              <div><strong>绿灯</strong><span>可登记 / 待签到</span></div>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot dot-red" aria-hidden="true"></span>
+              <div><strong>红灯</strong><span>已登记使用中</span></div>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot dot-yellow" aria-hidden="true"></span>
+              <div><strong>黄闪</strong><span>暂离保留倒计时</span></div>
+            </div>
+            <div class="legend-item">
+              <span class="legend-dot dot-purple" aria-hidden="true"></span>
+              <div><strong>紫灯</strong><span>待核实 / 离线</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Row 3: Event Audit Log -->
+      <section class="card card-history" aria-label="事件记录">
+        <div class="history-head">
+          <div class="history-title">
+            <h2>事件记录</h2>
+            <span id="events-count" class="count-badge">0</span>
+          </div>
+          <div class="history-controls">
+            <div class="chip-group filter-chips" id="filter-chips" role="group" aria-label="快捷筛选事件">
+              <button type="button" class="chip is-active" data-q="">全部</button>
+              <button type="button" class="chip" data-q="签到">签到</button>
+              <button type="button" class="chip" data-q="签退">签退</button>
+              <button type="button" class="chip" data-q="争用">争用</button>
+              <button type="button" class="chip" data-q="释放">释放</button>
+              <button type="button" class="chip" data-q="预约">预约</button>
+              <button type="button" class="chip" data-q="离线">离线</button>
+            </div>
+            <div class="search-box">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+              </svg>
+              <input id="query" type="search" placeholder="搜索原因、卡号或事件 ID…" autocomplete="off">
+            </div>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>时间</th>
+                <th>卡号</th>
+                <th>事件原因</th>
+                <th>状态流转</th>
+                <th>事件 ID</th>
+              </tr>
+            </thead>
+            <tbody id="rows">
+              <tr><td colspan="5" class="table-empty">正在加载事件记录…</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <output id="toast" role="status" aria-live="polite" hidden></output>
+  <script src="/static/app.js"></script>
+</body>
+</html>
