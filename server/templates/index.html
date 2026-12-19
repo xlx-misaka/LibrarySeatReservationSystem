@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>阅览室 · 座位管理</title>
+<link rel="stylesheet" href="/static/style.css">
+<header><b>阅览室　/　座位管理</b><span id="clock"></span></header>
+<main>
+<section class="hero">
+<div><small>一层自习区　·　座位 01</small>
+<h1 id="state">正在连接</h1><strong id="timer"></strong><p id="session"></p></div>
+<div class="device"><b id="net"></b><p id="sensor"></p>
+<div><i id="lamp"></i><span id="light"></span></div></div>
+</section>
+<section><h2>预约座位</h2>
+<form id="reserve"><label>读者<select id="owner"></select></label>
+<label>开始时间<input type="datetime-local" step="1" id="start"></label>
+<label>时长（秒）<input type="number" min="1" value="120" id="duration" required></label>
+<button>提交预约</button></form>
+<small>留空即从现在开始。签到窗口为 <span id="limit"></span> 秒。</small>
+<div id="upcoming"></div></section>
+<section><h2>演示卡</h2><form id="cards">
+<label>卡 A · UID<input id="a" required></label>
+<label>卡 B · UID<input id="b" required></label>
+<button>保存卡号</button></form><small>输入十六进制 UID，修改只影响后续预约和模拟刷卡。</small></section>
+<section class="history"><div class="bar"><h2>事件记录</h2><input id="query" placeholder="签到、争用、释放或 UID"></div>
+<table><thead><tr><th>时间</th><th>卡号</th><th>事件</th><th>状态变化</th><th>事件 ID</th></tr></thead><tbody id="rows"></tbody></table></section>
+</main><output hidden></output><script src="/static/app.js"></script></html>

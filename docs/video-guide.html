@@ -1,0 +1,85 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>图书馆座位预约与刷卡签到系统 · 验收视频拍摄单</title>
+<style>
+*{box-sizing:border-box}body{font:16px/1.6 "Microsoft YaHei",sans-serif;color:#183e39;background:#e6efec;margin:0}section{max-width:910px;margin:18px auto;background:white;padding:36px}header{display:flex;justify-content:space-between;color:#08765e;border-bottom:2px solid;padding-bottom:9px;font-weight:bold}
+h1{font-size:27px;line-height:1.35}h2{font-size:19px;color:#08765e;margin:19px 0 6px}p{margin:7px 0}table{border-collapse:collapse;width:100%;font-size:15px}td,th{text-align:left;border-bottom:1px solid #d2e2de;padding:9px;vertical-align:top}th{background:#133f39;color:white}td:first-child{width:19%;font-weight:bold}td:last-child{width:35%}tr:nth-child(odd){background:#f3f8f6}
+aside,blockquote,pre{padding:12px 16px;margin:12px 0;background:#fff4db;border-left:4px solid #cc8526}blockquote{background:#e7f5ef;border-color:#13805f}pre{font:15px/1.6 Consolas,monospace;background:#132e31;color:white;white-space:pre-wrap;overflow-wrap:anywhere;border:0}a{color:#056959}code{overflow-wrap:anywhere}ul{margin:6px 0;padding-left:1.3em}li{margin-bottom:6px}
+@page{size:A4;margin:13mm}
+@media print{body{background:white;font-size:11pt;line-height:1.48;print-color-adjust:exact;-webkit-print-color-adjust:exact}section{padding:0;margin:0;break-after:page}section:last-child{break-after:auto}h1{font-size:19pt}h2{font-size:14pt}table,pre{font-size:10.5pt}td,th{padding:6px}aside,blockquote,pre{padding:9px 14px;margin:9px 0}a{text-decoration:none}}
+</style>
+<section>
+<header>郑广鸿　唐鑫　｜　物联网课程设计 <span>01　拍前准备</span></header>
+<h1>图书馆座位预约与刷卡签到系统<br>验收视频拍摄单</h1>
+<p>按汇报 PPT 第 10 页的四项通过条件拍摄。第 4 页的 08:55 至 09:20 是使用示例，实拍用网页倒计时。建议成片约 6 分钟，分段录制，保留操作到结果的连续画面。</p>
+<h2>分工与画面</h2>
+<p>建议郑广鸿负责网页、终端和讲解，唐鑫负责两张卡、遮挡探头及插拔 B 板。手机横拍 1080p，固定在电脑前方，降低曝光让灯色可辨。电脑同步录屏，用于放大事件号、倒计时和 Spark 输出。</p>
+<table><tr><th>位置</th><th>摆放与操作</th><th>开拍前确认</th></tr>
+<tr><td>画面中间</td><td>电脑打开座位 01 控制台，网页缩放至状态栏和预约表单清晰可见。</td><td>清空事件搜索框，显示系统时钟。关闭通知，隐藏 Wi-Fi 密码。</td></tr>
+<tr><td>画面左侧</td><td>A 板接 RC522。白卡和蓝色钥匙扣都在这里刷。</td><td>按实际 UID 贴标签。卡 A 为 36790002，卡 B 为 F69B2707。</td></tr>
+<tr><td>画面右侧</td><td>B 板接 HC-SR04。用书封面正对探头，距离约 70 cm。手掌挡在 15–25 cm 处模拟入座。</td><td>确认 B 板 USB 线，避免拔错。网页应能稳定显示大于 50 cm 的有效空置读数。</td></tr></table>
+<h2>开机检查 · WSL 项目根目录</h2>
+<pre>bash scripts/windows_lab.sh status
+# 服务未启动时再运行下一条
+bash scripts/windows_lab.sh start</pre>
+<p>打开 <a href="http://127.0.0.1:5000/">http://127.0.0.1:5000/</a>。确认 B 板在线、空置、可登记、暂无有效登记、无待签到预约，目标与回读均为绿灯。保持正式固件和专用热点运行，不启动模拟器。</p>
+<h2>00:00–00:20　开场 · PPT 第 2、7、8 页</h2>
+<p>先给双板全景，再各拍 2 秒近景，镜头扫过读卡器、测距探头、两张卡和网页。</p>
+<blockquote>“都是一把空椅，预约人没来和读者暂时离开，能不能给别人用？我们用 A 板通过 MQTT 上报刷卡，后台通过 CoAP 读取 B 板的距离并控制指示灯，结合登记和现场情况决定是否开放。”</blockquote>
+<aside>灯光看两块板。A 板短闪表示本次刷卡回执，B 板持续显示座位状态。卡片每次移开至少 1 秒。动手遮挡后等网页确认，连续 3 次有效读数才切换。</aside>
+</section>
+<section>
+<header>实物横拍 + 网页同步录屏　｜　PPT 第 3–6、10 页 <span>02　场景 1、2</span></header>
+<h1>一笔预约连续拍完签到、争用、暂离和签退</h1>
+<h2>00:20–01:20　场景 1　A 预约签到，B 再刷同一座</h2>
+<table><tr><th>镜头</th><th>动作</th><th>必须拍到</th></tr>
+<tr><td>01　预约</td><td>网页「预约座位」选 A，开始时间留空，时长填 180 秒，点「提交预约」。立刻拍列表，签到后待办会消失。</td><td>预约卡号、座位 01、起止时间、「等待预约人签到」与 30 秒倒计时。</td></tr>
+<tr><td>02　签到</td><td>提交后 30 秒内，空座状态下把卡 A 平贴 RC522，保持 5 秒后移开。拍完登记再靠近探头。</td><td>A 板绿闪；B 板红灯。网页「已登记」、卡 A、使用截止时间。持续贴卡只出现一次签到。</td></tr>
+<tr><td>03　入座</td><td>手掌放在探头前约 20 cm，保持 4–5 秒，等待网页显示「占用」。继续保持遮挡。</td><td>有效距离、占用判定和红灯。先确认入座，下一段才能触发暂离。</td></tr>
+<tr><td>04　争用</td><td>另一人拿卡 B 刷同一个 RC522，拍 A 板短闪。网页下滚至「事件记录」，再回顶部。</td><td>A 板红闪，B 板仍红。卡 B「争用」，状态仍为已登记，登记卡仍是 A。</td></tr></table>
+<blockquote>“A 的预约已签到。B 刷同一座位被拒绝，事件记录中有 B 的争用，当前有效登记仍属于 A。”</blockquote>
+<h2>01:20–02:35　场景 2　暂离返回，再主动签退</h2>
+<table><tr><th>镜头</th><th>动作</th><th>必须拍到</th></tr>
+<tr><td>05　暂离</td><td>移开手，露出 70 cm 处的书。等网页确认空置，拍 3 秒倒计时。</td><td>B 板黄闪，网页「暂离保留」，20 秒倒计时开始递减。</td></tr>
+<tr><td>06　返回</td><td>倒计时还剩 12–15 秒时重新挡住，保持至网页确认占用，无需刷卡。</td><td>恢复红灯，登记卡、使用截止时间与离开前相同，事件「按时返回」。</td></tr>
+<tr><td>07　签退</td><td>保持遮挡。卡 A 已移开过，再刷一次；拍紫灯后才移开手。</td><td>A 板蓝闪，B 板紫灯。网页「暂无有效登记」但仍「待核实」。</td></tr>
+<tr><td>08　开放</td><td>保持远处书面不动，等 3 次有效空置。拍事件列表，依次指出签退与确认空置。</td><td>绿灯、可登记、目标与回读一致。保留事件时间和状态变化。</td></tr></table>
+<blockquote>“按时返回会保留原登记。本人签退后，如果还有物体，座位仍待核实。现在确认空置，下一位才可登记。”</blockquote>
+</section>
+<section>
+<header>实物断电 + 独立录屏　｜　PPT 第 5–7、10 页 <span>03　场景 3</span></header>
+<h1>同一条消息只处理一次，离线期间不开放</h1>
+<p>实拍时建议紧接上一段先拍断电，再单独录重投。剪辑时按 PPT 顺序先放重投、后放断电。字幕注明哪一段是隔离测试，哪一段是真机。</p>
+<h2>02:35–03:05　镜头 09　重投同一条 MQTT 消息</h2>
+<p>WSL 项目根目录执行下方命令。放大终端，让两次回执同时留在屏幕上。脚本使用本机 MQTT、虚拟输入、随机端口和临时 SQLite，结束自动关闭，不会向真机登记库写入事件。</p>
+<pre>.venv/bin/python scripts/video_replay.py</pre>
+<ul><li>框出“首次投递”和“原报文重投”后的完整 event_id，两处应完全相同。</li><li>框出两次签到回执、同一个登记 ID、登记总数 1、有效登记数 1、同事件号记录数 1。停留 3 秒。</li></ul>
+<blockquote>“同一次刷卡报文发了两遍，后台按事件号返回原回执，只生成一条登记。持续贴卡是在终端防抖，网络重投则由后台查重。”</blockquote>
+<h2>03:05–04:25　镜头 10–13　真机断网、超时与重连</h2>
+<table><tr><th>镜头</th><th>动作</th><th>必须拍到</th></tr>
+<tr><td>10　换人</td><td>沿用场景 2 结束后的绿灯。无预约时直接刷卡 B，确认登记后用手挡住，等网页显示占用。</td><td>卡 B 现场登记，使用截止时间，B 板红灯。此处卡 B 是读者，B 板是测距设备。</td></tr>
+<tr><td>11　断电</td><td>移开手，刚开始黄闪就拔掉 B 板 USB。A 板、热点和后台继续运行，镜头从 USB 线移至网页。</td><td>先拍黄闪和倒计时，再拍「B 板离线 · 暂停释放」。断电后板灯熄灭。</td></tr>
+<tr><td>12　越过期限</td><td>从黄闪开始计时至少 25 秒。让网页时钟、倒计时归零和登记卡号出现在同一连续片段。</td><td>超时后仍显示登记卡 B，座位待核实，未变可登记。网页回读未知，不能用断电前灯色替代。</td></tr>
+<tr><td>13　重连</td><td>插回 B 板，保持约 70 cm 的反射面。等设备上线、完成去抖，拍实物绿灯和网页，再查「释放」。</td><td>上线、有效距离、确认空置、暂离超时释放、暂无有效登记、目标绿灯与回读绿灯。</td></tr></table>
+<blockquote>“断电期间后台无法确认空置，因此到期仍保留登记。重连后先读取现场状态，再同步灯色。确认空置后才释放。”</blockquote>
+<aside>没出现黄闪时，先确认已入座。若重连后 IP 改变导致持续离线，用 bash scripts/windows_lab.sh stop 停止服务，再按第 1 页启动并重拍。</aside>
+</section>
+<section>
+<header>电脑录屏　｜　PPT 第 9、10 页 <span>04　场景 4 与交片</span></header>
+<h1>跑一次 Spark，核对跨窗时长和两种模型</h1>
+<h2>04:25–05:25　镜头 14–16　半小时补充样例</h2>
+<p>提前结束手动启动的同端口 Spark 集群。浏览器预开 <a href="http://127.0.0.1:8080/">Master 8080</a> 和 <a href="http://127.0.0.1:4040/">应用 UI 4040</a>。先录屏，再在 WSL 项目根目录运行下方命令。任务运行时刷新网页，结束后集群会自动关闭。</p>
+<pre>bash scripts/video_spark.sh</pre>
+<table><tr><th>镜头</th><th>动作</th><th>必须拍到</th></tr>
+<tr><td>14　数据导入</td><td>拍终端第一笔 09:20–09:45 登记。脚本生成 4 轮带标记的补充 CSV 并交给 Spark 读取。</td><td>is_simulated=1，30 分钟标准窗口。不能标成真机数据。</td></tr>
+<tr><td>15　任务记录</td><td>先拍 Master 的 2 个 ALIVE Worker，再切 4040 的 Executors、Jobs 或 Stages。</td><td>两个执行器、任务或阶段。来不及切屏可重跑，完整日志保存在新建的 data/film-…/spark.log。</td></tr>
+<tr><td>16　手算核对</td><td>终端停在窗口结果。字幕写出 09:00–09:30 计 10 分钟，09:30–10:00 计 15 分钟。</td><td>600 / 1800 = 33.33%，900 / 1800 = 50%。再拍三个簇中心、轮廓系数、混淆矩阵和召回率。</td></tr></table>
+<blockquote>“25 分钟登记跨过半点，各窗口按实际重合时间计入。现场占用率另算，720 秒除以 1440 秒有效观测，得到 50%。离线 360 秒单列。”</blockquote>
+<h2>05:25–06:00　镜头 17　两轮真机结果与收尾</h2>
+<p>切换到 <a href="../data/hardware/analysis02/report.pdf">真机报告 PDF</a>，先拍第 3 页聚类中心，再拍第 1 页测试表。字幕注明「此前两轮真机实验 · 每窗 1 分钟 · is_simulated=0」。</p>
+<p>第一轮 13 条训练样本，第二轮 4 条测试样本。三类的登记率中心约为 79.5%、63.1%、4.3%，第二类平均每分钟争用 2.2 次。轮廓系数 0.509。</p>
+<blockquote>“我们用当前和上一分钟的登记率、签到、争用次数预测下一分钟登记率是否达到 70%。决策树和基线都识别了唯一的高使用窗口，决策树多误报一次，准确率 50%，基线 75%。样本有限，还需更多独立轮次验证。”</blockquote>
+<h2>导出前最后检查</h2>
+<p>□ 预约记录、A 成功与 B 拒绝两次反馈　 □ 截止时间、有效距离、释放原因<br>□ 同一事件号、登记数、断电超时、重连回读　 □ 窗口明细、簇中心、预测评估、任务记录</p>
+<p>建议导出横屏 1080p MP4。保留刷卡瞬间和越过截止时间的连续镜头。只剪等待与切屏空白，隐去通知和密钥。</p>
+</section></html>
