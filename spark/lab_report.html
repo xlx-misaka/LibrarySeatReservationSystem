@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-CN"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>图书馆座位预约与刷卡签到系统 · 真机分析</title>
+<title>图书馆座位预约与刷卡签到系统 · 项目与实机分析报告</title>
 <style>
 *{box-sizing:border-box}body{margin:0 auto;max-width:1050px;background:#eff3f1;font:15px/1.55 system-ui,"Microsoft YaHei",sans-serif;color:#133c39;font-variant-numeric:tabular-nums}
 section{margin:20px auto;padding:32px;background:white;border-radius:12px;overflow-x:auto}
@@ -16,49 +16,134 @@ td,th{padding:7px 8px;border-bottom:1px solid #dce8e2}th{background:#eaf3f0}td:f
 .bar span{min-width:56px;text-align:right}.bar time{width:46px}
 @page{size:A4;margin:14mm}
 @media print{body{font-size:10pt;background:white;print-color-adjust:exact;-webkit-print-color-adjust:exact}section{margin:0;padding:0;break-after:page;overflow:visible}section:last-child{break-after:auto}h1{font-size:19pt}h2{font-size:13pt;margin:14px 0 6px}table{font-size:9pt}td,th{padding:5px}pre{font-size:9pt}}
+
+body{color:#183044;background:#eff3f5;line-height:1.7}
+section{border-radius:0;padding:44px}
+header{display:flex;justify-content:space-between;font-size:13px;color:#126960;border-color:#126960}
+h1{font-size:30px;margin:20px 0 10px}
+h2{color:#155f59;margin-top:24px}
+.intro{font-size:17px;line-height:1.75;color:#334e62}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);background:#123849;color:white;padding:18px 0;margin:18px 0}
+.summary div{padding:0 18px;border-left:1px solid #54717b}
+.summary div:first-child{border:0}
+.summary b{display:block;color:#8ee3cf;font-size:26px;line-height:1.4}
+.flow{display:flex;align-items:center;justify-content:space-around;gap:8px;margin:12px 0;color:#126960}
+.flow div{background:#eaf4f1;flex:1;padding:12px 4px;text-align:center;font-weight:bold}
+.flow small{display:block;font-weight:normal}
+.note{background:#fff6e7;color:#644417}
+.bad{font-weight:bold}
+pre{white-space:pre-wrap}
+@media screen and (max-width:700px){section{padding:16px}h1{font-size:23px}.summary div{padding:0 7px;font-size:12px}.summary b{font-size:20px}.flow{flex-direction:column}.flow div{width:100%}.flow span{transform:rotate(90deg)}}
+@media print{
+body{background:white;line-height:1.6}
+section{padding:0}
+header{font-size:9pt}
+h1{font-size:19pt;margin:16px 0 8px}
+h2{margin:16px 0 6px}
+.intro{font-size:11pt}
+.summary{margin:14px 0;padding:14px 0}
+.summary b{font-size:18pt}
+tr,.bar,.note{break-inside:avoid}
+.detail td,.detail th{padding:4px}
+pre{font-size:8.5pt}
+}
 </style>
 {% set test=groups[-1] %}
+
+{% set tree=report.tree.matrix %}
+{% set base=report.baseline.matrix %}
+{% set limit='%g'|format(report.threshold*100) %}
 <section>
-<header>图书馆座位预约与刷卡签到系统　 /　 Spark MLlib 真机实验</header>
-<h1>下一分钟的登记占用率会达到 70% 吗？</h1>
-<p>实验日期 {{ test.windows[0].time[:10] }}　·　单座位　·　{{ report.window_minutes }} 分钟分窗　·　两轮独立时间段　·　全部为真机记录</p>
-<h2>两轮实验概览</h2>
-<table><tr><th>轮次</th><th>完整窗口</th><th>签到</th><th>争用</th><th>登记占用率</th><th>现场占用率</th></tr>
+<header>01　 /　 项目与实机分析报告<span>{{test.windows[0].time[:10]}}　·　单座位实验</span></header>
+<h1>图书馆座位预约与刷卡签到系统</h1>
+<p class="intro">读者刷卡签退后，座位上可能还放着书包。系统分别记录有效登记和现场占用，签退时结束登记，确认空置后才允许下一位读者签到。</p>
+<div class="summary">
+<div><b>{{groups|sum(attribute='full')}}</b>完整时间窗口</div>
+<div><b>{{tree[0][0]+tree[1][1]}} / {{report.test_samples}}</b>决策树预测正确</div>
+<div><b>{{base[0][0]+base[1][1]}} / {{report.test_samples}}</b>延续当前状态预测正确</div>
+</div>
+<h2>从刷卡到座位释放</h2>
+<div class="flow"><div>A 板 · RFID<small>MQTT 刷卡与回执</small></div><span>↔</span><div>Flask 与 SQLite<small>预约、登记、事件记录</small></div><span>↔</span><div>B 板 · 超声波<small>CoAP 测距与灯色回读</small></div></div>
+<p>网页提交预约，后台核对卡号和时间。刷卡事件按 event_id 去重，重复投递时返回首次回执。SQLite 在同一写事务中检查冲突并更新登记，唯一索引限制每个座位最多一条有效登记。</p>
+<table><tr><th>情形</th><th>后台处理</th><th>座位指示</th></tr>
+<tr><td>预约开始</td><td>默认留出最多 30 秒供预约人签到</td><td>绿灯，核对卡号</td></tr>
+<tr><td>签到后他人刷卡</td><td>记录争用，保留原登记</td><td>红灯</td></tr>
+<tr><td>坐下后离开</td><td>默认保留 20 秒，按时返回可继续使用</td><td>黄闪，返回后转红</td></tr>
+<tr><td>签退后仍有物体</td><td>结束登记，等待现场确认空置</td><td>紫灯，空置后转绿</td></tr>
+<tr><td>测距设备失联</td><td>暂停新签到与自动释放，重连后重新确认</td><td>实际灯色未知</td></tr></table>
+<h2>实机采集结果</h2>
+<table><tr><th>轮次</th><th>完整窗口数</th><th>签到</th><th>争用</th><th>登记占用率</th><th>现场占用率</th></tr>
 {% for g in groups %}{% set t=g.total %}<tr><td>{{g.id}}</td><td>{{g.full}}</td><td>{{t.checkins|int}}</td><td>{{t.conflicts|int}}</td><td>{{(t.session/t.round)|pct}}</td><td>{{(t.busy/t.observed if t.observed else none)|pct}}</td></tr>{% endfor %}</table>
 <p>每轮按实际覆盖时间汇总。登记时长包含暂离保留和离线保护。现场占用率以有效观测时长为分母，排除离线和无效观测。</p>
-<h2>第二轮每分钟占用率</h2>
-<small>上条为登记占用率（绿色），下条为现场占用率（蓝色）。每条全长代表 100%。</small>
+
+{% for g in groups %}{% for w in g.windows if w.round == width and w.observed and w.observed < width/2 and w.onsite == 1 and w.session == 0 %}
+{% if loop.first %}<p class="note"><b>为什么登记率为零，现场率却是 100%？</b><br>{{g.id}} 在 {{w.time[11:16]}} 开始的窗口中仅有 {{'%.2f'|format(w.observed)}} 秒有效观测，期间始终测到物体。其余时间缺少有效观测，无法推断整段都有人，也无法区分人和物品。</p>{% endif %}
+{% endfor %}{% endfor %}
+<h2>实验能回答什么问题？</h2>
+<p>这 {{groups|length}} 轮记录可用于比较登记和现场观测，并检验下一窗口的预测流程。每个窗口长 {{width}} 秒，登记达到 {{'%g'|format(width*report.threshold)}} 秒即归为高使用。预测仅用于离线分析，现场能否签到由登记与设备状态共同决定。</p>
+</section>
+<section>
+<header>02　 /　 预测结果<span>{{test.id}}　·　独立测试轮次</span></header>
+<h1>下一窗口的登记占用率会达到 {{limit}}% 吗？</h1>
+<p class="intro">决策树准确率为 <b>{{report.tree.accuracy|pct}}</b>，延续当前状态的基线为 <b>{{report.baseline.accuracy|pct}}</b>。两者分别误报 {{tree[0][1]}} 次和 {{base[0][1]}} 次，漏报 {{tree[1][0]}} 次和 {{base[1][0]}} 次。</p>
+<h2>{{test.id}} 的登记与现场观测</h2>
+<small>每组上条为登记率，下条为现场率。右侧两列依次列出对应数值，满格为 100%。</small>
 {% for w in test.windows %}<div class="bar"><time>{{w.time[11:16]}}</time><div class="track"><i style="width:{{w.registered|pct}}"></i><b style="width:{{(w.onsite or 0)|pct}}"></b></div><span>{{w.registered|pct}}</span><span>{{w.onsite|pct}}</span></div>{% endfor %}
-<h2>预测表现</h2>
+<h2>按轮次训练和测试</h2>
 <p>用 {{report.train|join('、')}} 的 {{report.train_samples}} 条样本训练，在 {{report.test}} 的 {{report.test_samples}} 条样本上测试。每条样本用上一窗口和当前窗口的登记率、签到次数及争用次数预测下一窗口。基线假定下一窗口延续当前状态。</p>
 <table><tr><th>方法</th><th>准确率</th><th>高使用召回率</th><th>真低</th><th>误报</th><th>漏报</th><th>真高</th></tr>
 {% for name,m in [('决策树',report.tree),('延续当前状态',report.baseline)] %}<tr><td>{{name}}</td><td>{{m.accuracy|pct}}</td><td>{{m.recall|pct}}</td>{% for row in m.matrix %}{% for n in row %}<td>{{n}}</td>{% endfor %}{% endfor %}</tr>{% endfor %}</table>
 <small>混淆矩阵按真实类别为行、预测类别为列，顺序均为低、高。上表依次列出矩阵第一行、第二行。</small>
-<h2>逐次预测核对</h2>
-<table><tr><th>当前 → 目标</th><th>目标登记率</th><th>实际</th><th>决策树</th><th>基线</th></tr>
-{% for r in predictions %}<tr><td>{{r.window_start[11:16]}} → {{r.target_start[11:16]}}</td><td>{{r.next_rate|pct}}</td><td>{{r.label|cls}}</td>{% for v in [r.prediction,r.baseline] %}<td class="{{'bad' if v|float != r.label|float else ''}}">{{v|cls}}</td>{% endfor %}</tr>{% endfor %}</table>
-<p class="note">测试集只有 {{report.test_samples}} 次预测，其中实际高使用 {{report.tree.matrix[1]|sum}} 次。浅红色标出误判。样本有限，不能据此判断模型在其他日期或座位上的表现。</p>
+<h2>哪几次预测出错了？</h2>
+<table><tr><th>当前 → 目标</th><th>当前登记率</th><th>目标登记率</th><th>实际</th><th>决策树</th><th>基线</th></tr>
+{% for r in predictions %}<tr><td>{{r.window_start[11:16]}} → {{r.target_start[11:16]}}</td><td>{{r.registered|pct}}</td><td>{{r.next_rate|pct}}</td><td>{{r.label|cls}}</td>{% for v in [r.prediction,r.baseline] %}<td class="{{'bad' if v|float != r.label|float else ''}}">{{v|cls}}{{' ×' if v|float != r.label|float else ''}}</td>{% endfor %}</tr>{% endfor %}</table>
+<p class="note">测试集只有 {{report.test_samples}} 次预测，其中实际高使用 {{report.tree.matrix[1]|sum}} 次。× 标出误判。样本有限，不能据此判断模型在其他日期或座位上的表现。</p>
+
+{% for r in predictions if r.prediction != r.baseline %}
+{% if loop.first %}<p><b>两种方法的首次分歧出现在 {{r.target_start[11:16]}}。</b> 前两个窗口登记率依次为 {{r.prev_registered|pct}} 和 {{r.registered|pct}}。基线预测为{{r.baseline|cls}}，决策树预测为{{r.prediction|cls}}。目标窗口实际登记率为 {{r.next_rate|pct}}，属于{{r.label|cls}}使用。</p>{% endif %}
+{% endfor %}
+<p>后续应增加跨日期、跨座位的独立采集，保留较晚日期作为测试集，分别比较误报与漏报，再决定是否采用模型。</p>
 </section>
 <section>
-<header>02　 /　 分窗明细 · 上海时间</header>
+<header>03　 /　 模型与复核<span>Spark MLlib　·　方法与参数</span></header>
+<h2>K-Means 时段聚类</h2>
+<p>将各轮所有完整窗口的三项特征分别标准化后聚为三类。采用平方欧氏距离计算的轮廓系数为 <b>{{'%.4f'|format(report.silhouette)}}</b>。表中中心已换回原单位，簇编号只用于区分类别。</p>
+<table><tr><th>簇</th><th>窗口数</th><th>登记率中心</th><th>平均签到次数</th><th>平均争用次数</th></tr>
+{% for c in report.clusters %}<tr><td>{{c.id}}</td><td>{{c.n}}</td><td>{{c.center[0]|pct}}</td><td>{{'%.2f'|format(c.center[1]|abs)}}</td><td>{{'%.2f'|format(c.center[2]|abs)}}</td></tr>{% endfor %}</table>
+{% set contention=report.clusters|max(attribute='center.2') %}
+<p>簇 {{contention.id}} 的平均争用次数最高，每个窗口约 {{'%.2f'|format(contention.center[2])}} 次，对应登记率为 {{contention.center[0]|pct}}。争用次数反映刷卡冲突，登记率衡量使用时长，两者分别描述不同的使用行为。</p>
+<h2>决策树规则</h2>
+<p>特征 0、1、2 分别为当前登记率、签到次数、争用次数。特征 3、4、5 为上一窗口对应值。预测 1 表示下一窗口登记率达到或超过 {{ '%g'|format(report.threshold*100) }}%，0 表示低于 {{ '%g'|format(report.threshold*100) }}%。决策树最大深度为 4，两个模型的随机种子均为 42。聚类使用两轮数据描述时段特征，簇编号不参与分类训练。</p>
+<pre>{{report.rules}}</pre>
+{% set lines=report.rules.splitlines() %}
+{% if lines|length > 2 and lines[1].strip().startswith('If (feature 3 <= ') and lines[2].strip() == 'Predict: 1.0' %}
+{% set cut=lines[1].split('<= ')[1].split(')')[0]|float %}
+{% for r in predictions if r.prev_registered|float <= cut and r.label|float == 0 and r.prediction|float == 1 %}
+{% if loop.first %}<p class="note"><b>追溯 {{r.target_start[11:16]}} 的误报。</b> 在 {{r.window_start[11:16]}} 这一行，特征 3 为 {{r.prev_registered|pct}}，低于根节点的 {{cut|pct}}。模型直接预测高使用，未再检查当前登记率。实际目标登记率仅为 {{r.next_rate|pct}}。</p>{% endif %}
+{% endfor %}
+{% endif %}
+<h2>离线期间如何理解登记时长？</h2>
+{% set sample=namespace(seconds=0) %}
+{% for g in groups %}{% for w in g.windows %}
+{% if w.session + w.offline - w.round > sample.seconds %}
+{% set sample.seconds=w.session+w.offline-w.round %}{% set sample.row=w %}{% set sample.id=g.id %}
+{% endif %}
+{% endfor %}{% endfor %}
+{% if sample.seconds > 0.01 %}{% set w=sample.row %}
+<p>{{sample.id}} 的 {{w.time[11:16]}} 窗口覆盖 {{'%.2f'|format(w.round)}} 秒，其中登记 {{'%.2f'|format(w.session)}} 秒，离线或采集中断 {{'%.2f'|format(w.offline)}} 秒。两段时间至少重叠约 {{'%.2f'|format(sample.seconds)}} 秒。可见观测中断时仍有登记，缺失的测距数据不能当作空置。</p>
+{% else %}<p>登记时长取自会话记录，设备离线时仍可能保留登记。缺失的测距数据不能当作空置。</p>{% endif %}
+<h2>可复核的数据来源</h2>
+<p>输入为 {% for g in groups %}{{g.id}}.csv{{'、' if not loop.last else ''}}{% endfor %}，is_simulated 均为 0。各轮来自同一座位的不同时间段，互不重叠。</p>
+<p>报告生成时独立计算源区间与每个时间窗的交集，并复核下一窗口标签、基线、两组混淆矩阵、准确率及高使用召回率。小数显示经过四舍五入。</p>
+</section>
+<section class="detail">
+<header>04　 /　 数据附录<span>分窗明细　·　上海时间</span></header>
 {% for g in groups %}
 <h2>{{g.id}}　{{g.windows[0].time[11:16]}} 至 {{g.windows[-1].time[11:16]}} 开始的各窗口</h2>
 <table><tr><th>开始</th><th>登记秒</th><th>登记率</th><th>占用秒</th><th>有效秒</th><th>现场率</th><th>离线秒</th><th>未知秒</th><th>签到</th><th>争用</th></tr>
 {% for w in g.windows %}<tr><td>{{w.time[11:16]}}{{'*' if w.round != width else ''}}</td><td>{{'%.2f'|format(w.session)}}</td><td>{{w.registered|pct}}</td><td>{{'%.2f'|format(w.busy)}}</td><td>{{'%.2f'|format(w.observed)}}</td><td>{{w.onsite|pct}}</td><td>{{'%.2f'|format(w.offline)}}</td><td>{{'%.2f'|format(w.unknown)}}</td><td>{{w.checkins|int}}</td><td>{{w.conflicts|int}}</td></tr>{% endfor %}</table>
 {% endfor %}
 <p>* 表示实验只覆盖部分窗口。明细中登记率分母固定为 {{width}} 秒，建模只采用完整窗口。现场率无有效观测时显示为“—”。离线秒包括采集中断，未知秒包括无效回波和未完成去抖的时段。</p>
-<p>分窗采用左闭右开区间。每条登记和采样分别按与窗口的交集时长累计。每轮首尾不跨轮次拼接，所以 6 个完整窗口最多形成 4 次预测。</p>
+<p>分窗采用左闭右开区间。每条登记和采样分别按与窗口的交集时长累计。不同轮次的首尾不拼接，连续 N 个完整窗口最多形成 N−2 条样本（N ≥ 3）。</p>
 </section>
-<section>
-<header>03　 /　 模型与复核</header>
-<h2>K-Means 时段聚类</h2>
-<p>将两轮所有完整窗口的三项特征分别标准化后聚为三类。采用平方欧氏距离计算的轮廓系数为 <b>{{'%.4f'|format(report.silhouette)}}</b>。表中中心已换回原单位，簇编号只用于区分类别。</p>
-<table><tr><th>簇</th><th>窗口数</th><th>登记率中心</th><th>平均签到次数</th><th>平均争用次数</th></tr>
-{% for c in report.clusters %}<tr><td>{{c.id}}</td><td>{{c.n}}</td><td>{{c.center[0]|pct}}</td><td>{{'%.2f'|format(c.center[1]|abs)}}</td><td>{{'%.2f'|format(c.center[2]|abs)}}</td></tr>{% endfor %}</table>
-<h2>决策树规则</h2>
-<p>特征 0、1、2 分别为当前登记率、签到次数、争用次数。特征 3、4、5 为上一窗口对应值。预测 1 表示下一窗口登记率达到或超过 70%，0 表示低于 70%。聚类结果没有作为决策树输入。</p>
-<pre>{{report.rules}}</pre>
-<h2>可复核的数据来源</h2>
-<p>输入为 {% for g in groups %}{{g.id}}.csv{{'、' if not loop.last else ''}}{% endfor %}，is_simulated 均为 0。两轮来自同一座位的不同时间段，互不重叠。用同一台机器运行一个 Spark Master 和两个 Worker。</p>
-<p>报告生成时独立计算源区间与每个时间窗的交集，并复核下一窗口标签、基线、两组混淆矩阵、准确率及高使用召回率。小数显示经过四舍五入。</p>
-</section></html>
+</html>

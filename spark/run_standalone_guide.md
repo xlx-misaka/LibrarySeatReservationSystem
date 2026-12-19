@@ -2,6 +2,8 @@
 
 在仓库根目录按 [README](../README.md) 安装 Python 3.11、PySpark 3.5.5 和 Java 17。以下为 Linux 单机三个独立进程，共用同一文件系统。若机器已有集群，请避开 7077、7101、7102、8080–8082 端口。启动前激活虚拟环境。
 
+[实机报告 PDF](../docs/report.pdf)的第 2 页对比两种预测方法，第 3 页追溯误报，第 4 页列出原始分窗。已有两轮 CSV 时可直接按 [README](../README.md#用已有-csv-重跑分析) 重跑。以下示例中的 `--out` 会覆盖同名输出，复现实验请使用新目录。
+
 ## 1. Master 和两个 Worker
 
 ```bash
@@ -81,21 +83,23 @@ $lab = Join-Path $env:LOCALAPPDATA "LibrarySeatLab"
 & "$lab\venv\Scripts\python.exe" .\spark\export_csv.py --db "$lab\live.sqlite" --since 1797601740 --until 1797602100 --round lab02 --out data\hardware\lab02.csv
 ```
 
-回到 WSL 项目根目录提交任务。
+回到 WSL 项目根目录提交任务。下例将结果写入新目录，保留原报告。
 
 ```bash
 source .venv/bin/activate
-bash scripts/standalone.sh --live "$PWD/data/hardware/lab01.csv" "$PWD/data/hardware/lab02.csv" --minutes 1 --out "$PWD/data/hardware/analysis02"
+out="$(mktemp -d "$PWD/data/hardware/review-XXXXXX")"
+bash scripts/standalone.sh --live "$PWD/data/hardware/lab01.csv" "$PWD/data/hardware/lab02.csv" --minutes 1 --out "$out"
 ```
 
 同一来源的 round 区间重叠、编号重复时分析会拒绝运行。predictions_0 中 window_start 为当前窗口，target_start 为预测窗口，next_rate 为事后核对用的实际登记率，模型输入只包含当前和上一窗口的三项特征。label、prediction、baseline 分别为实际标签、决策树结果和基线结果。
 
 ### 生成双轮真机报告
 
-在仓库根目录激活项目虚拟环境，完成上述 --live 分析后执行以下命令。
+在仓库根目录激活项目虚拟环境，完成上述 --live 分析后在同一终端执行以下命令。
 
 ```bash
-python spark/lab_report.py data/hardware/analysis02 data/hardware/lab01.csv data/hardware/lab02.csv
+python spark/lab_report.py "$out" data/hardware/lab01.csv data/hardware/lab02.csv
+echo "$out/report.html"
 ```
 
-打开 data/hardware/analysis02/report.html，浏览器打印时选择 A4、开启背景图形并关闭页眉页脚。报告只接受真机数据，按输入顺序检查轮次时间，并独立复核分窗结果和分类指标。混淆矩阵中的高使用正例只统计具有完整历史的预测目标。第一轮 15 个完整窗口生成 13 条训练样本，第二轮 6 个完整窗口生成 4 条测试样本。
+打开终端打印的 report.html，浏览器打印时选择 A4、开启背景图形并关闭页眉页脚。报告只接受真机数据，按输入顺序检查轮次时间，并独立复核分窗结果和分类指标。混淆矩阵中的高使用正例只统计具有完整历史的预测目标。第一轮 15 个完整窗口生成 13 条训练样本，第二轮 6 个完整窗口生成 4 条测试样本。
