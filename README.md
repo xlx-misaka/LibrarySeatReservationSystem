@@ -2,7 +2,7 @@
 
 读者刷卡签退后，座位上还放着书包，下一位能否立即签到？本项目用两块 ESP32-C3 管理一个座位。读卡器记录谁在使用座位，超声波传感器判断座位前方是否有物体。**本人签退会结束登记，系统确认空置后才允许下一位签到。**
 
-[项目与实机分析报告（PDF）](docs/report.pdf) · [接线与接口](docs/protocol.md) · [Spark 实验指南](spark/run_standalone_guide.md) · [答辩演示](docs/defense.pptx) · [一页拍摄单](docs/video-quick.pdf) · [详细录制指南](docs/video-guide.pdf)
+[完整功能演示视频](docs/videos/完整功能演示.mp4) · [接线与接口文档](docs/protocol.md) · [Spark 实验指南](spark/run_standalone_guide.md)
 
 ## 快速启动
 
@@ -88,6 +88,20 @@ flowchart LR
 
 设备离线或数据过期时，系统暂停新签到和自动释放。网页分别显示目标灯色和设备回读。默认需要 3 次有效且一致的测距结果才能确认物理状态。具体超时和转换条件见[状态机](docs/protocol.md#4-业务状态机)。
 
+## 实机功能演示视频
+
+[完整功能演示.mp4](docs/videos/完整功能演示.mp4)（`2 分 22 秒`、`1280×720`、`30 fps`、`H.264`、静音，含自然字幕、关键节点 `动作 → 结果` 提示与瞬时设备标注）覆盖全部核心流程：
+
+| 片段 | 演示内容 |
+| --- | --- |
+| 总览 | 双 ESP32-C3（A 板 MQTT 刷卡 / B 板 CoAP 测距控灯）与平板终端联动、初始空闲绿灯 |
+| 场景 1 | 预约锁座 → 非预约人卡 B 争用红闪拒绝 → 30 秒未签到爽约自动释放 |
+| 场景 2 | 预约 → 卡 A 本人签到亮红灯 → 遮挡入座 → 离座防抖与黄闪暂离 → 暂离争用拦截 → 超时释放 |
+| 场景 3 | 免预约现场签到 → 暂离按时返回免重刷 → 在座争用拦截 → 留物遮挡签退亮紫灯待核实 → 连续 3 次空置确认转绿 |
+| 场景 4 | 暂离期间拔掉 B 板 USB 离线告警暂停释放 → 重新上电蓝灯重启回连 → 同步恢复后超时释放 |
+
+`docs/videos/` 中同时保留 `总览.mp4`、`场景1.mp4`–`场景4.mp4` 五段未剪辑原始实拍素材。
+
 ## 实机数据与预测
 
 2026 年 12 月 18 日的两轮实机记录共得到 21 个完整分钟。任务是根据前一分钟和当前分钟的登记率、签到次数、争用次数，预测下一分钟登记率是否达到 70%。
@@ -99,7 +113,7 @@ flowchart LR
 
 决策树答对 **2/4**，沿用当前类别的基线答对 **3/4**。两者都识别出唯一的高使用窗口，决策树多一次误报。样本来自同一天的单座位，无法据此推断其他日期的表现。预测仅用于离线分析，不参与座位释放。
 
-[查看实验报告](docs/report.pdf)可直接阅读结果。原始 CSV、数据库和本机输出位于 Git 忽略的 `data/` 或 Windows 用户目录。仅克隆仓库时，可按 [Spark 指南](spark/run_standalone_guide.md)生成模拟数据，或从实机数据库导出新轮次。
+可打印的 A4 实验报告（HTML/PDF）可通过 `python spark/lab_report.py` 在本机生成（见下方[用已有 CSV 重跑分析](#用已有-csv-重跑分析)）。原始 CSV、数据库和本机输出位于 Git 忽略的 `data/` 或 Windows `%LOCALAPPDATA%\LibrarySeatLab` 目录。仅克隆仓库时，可按 [Spark 指南](spark/run_standalone_guide.md)生成模拟数据，或从实机数据库导出新轮次。
 
 ### 用已有 CSV 重跑分析
 
@@ -128,4 +142,15 @@ echo "$out/report.html"
 | `bash scripts/test_spark.sh 1` | 按 1 分钟分窗，写入 `data/result/` |
 | `bash scripts/standalone.sh --test` | 双 Worker 模拟分析，写入 `data/standalone/` |
 
-修改业务流程时从 [状态机](server/state_machine.py) 和 [数据库约束](server/schema.sql) 入手。网页位于 [模板](server/templates/) 和 [静态资源](server/static/)，两块板的程序位于 [firmware](firmware/)。[答辩排练稿](docs/defense.md)和[录制分镜](docs/video-script.pdf)列出了演示顺序与现场检查项。
+## 目录结构
+
+| 目录 | 说明 |
+| --- | --- |
+| `firmware/` | A 板（RFID + MQTT + RGB）与 B 板（HC-SR04 + CoAP + RGB）固件及自检程序 |
+| `server/` | Flask 后端、业务状态机、MQTT/CoAP 通信线程、SQLite 建表与前端页面 |
+| `spark/` | CSV 导出、Spark MLlib 分窗/聚类/决策树分析脚本与报告生成器 |
+| `scripts/` | 无硬件模拟器、Windows 双板联调脚本、Spark Standalone 启动与测试脚本 |
+| `tests/` | 状态机业务规则与 MQTT/CoAP 端到端回环测试 |
+| `docs/` | [接线与接口文档](docs/protocol.md)与[实机演示视频](docs/videos/完整功能演示.mp4) |
+
+修改业务流程时从 [状态机](server/state_machine.py) 和 [数据库约束](server/schema.sql) 入手。网页位于 [模板](server/templates/) 和 [静态资源](server/static/)，两块板的程序位于 [firmware](firmware/)。A 板串口排查、通信协议与联调验收步骤见[接线与接口文档](docs/protocol.md)，完整实机效果见[完整功能演示视频](docs/videos/完整功能演示.mp4)。
