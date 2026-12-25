@@ -44,6 +44,12 @@ void loop(){
     }
   }
   mqtt.loop();
+  static uint32_t lastLog=0;
+  if(millis()-lastLog>=3000){
+    lastLog=millis();
+    Serial.printf("A uptime=%lu wifi=%d mqtt=%d pending=%d\n",
+      (unsigned long)lastLog,WiFi.isConnected(),mqtt.state(),payload.length()!=0);
+  }
   String uid=readOnce();
   if(uid.length()){
     // 单笔在途。上一笔未确认时亮红提示稍后重刷。

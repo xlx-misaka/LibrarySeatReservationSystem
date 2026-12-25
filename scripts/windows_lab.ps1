@@ -41,4 +41,5 @@ $manager.TetheringOperationalState
 Get-NetTCPConnection -LocalPort 1883,5000 -ErrorAction SilentlyContinue | Select-Object LocalAddress,LocalPort,RemoteAddress,State | Format-Table
 $s=Invoke-RestMethod http://127.0.0.1:5000/api/status -TimeoutSec 4
 $s | Select-Object state,online,fresh,desired,actual,a,b | Format-List
+Write-Output "Mobile URL (Hotspot): http://192.168.137.1:5000/"
 if($Action -eq "start"){Start-Process "http://127.0.0.1:5000/"}

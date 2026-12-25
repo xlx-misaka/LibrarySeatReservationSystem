@@ -2,7 +2,7 @@
 
 读者刷卡签退后，座位上还放着书包，下一位能否立即签到？本项目用两块 ESP32-C3 管理一个座位。读卡器记录谁在使用座位，超声波传感器判断座位前方是否有物体。**本人签退会结束登记，系统确认空置后才允许下一位签到。**
 
-[项目与实机分析报告（PDF）](docs/report.pdf) · [接线与接口](docs/protocol.md) · [Spark 实验指南](spark/run_standalone_guide.md) · [答辩演示](docs/defense.pptx) · [视频录制指南](docs/video-guide.pdf)
+[项目与实机分析报告（PDF）](docs/report.pdf) · [接线与接口](docs/protocol.md) · [Spark 实验指南](spark/run_standalone_guide.md) · [答辩演示](docs/defense.pptx) · [一页拍摄单](docs/video-quick.pdf) · [详细录制指南](docs/video-guide.pdf)
 
 ## 快速启动
 

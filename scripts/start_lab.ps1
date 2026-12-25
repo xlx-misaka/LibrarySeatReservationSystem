@@ -6,6 +6,8 @@ $env:COAP_URL = "coap://${BoardIP}:5683"
 $env:SEAT_DB = Join-Path $lab "live.sqlite"
 $env:MQTT_HOST = "127.0.0.1"
 $env:MQTT_PORT = "1883"
+$env:WEB_HOST = "0.0.0.0"
+$env:WEB_PORT = "5000"
 $env:PYTHONUTF8 = "1"
 $env:PYTHONUNBUFFERED = "1"
 if (!(Test-Path $py)) { throw "Install Windows environment first" }

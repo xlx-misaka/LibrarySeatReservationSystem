@@ -76,4 +76,4 @@ if __name__ == "__main__":
         c.execute("UPDATE seat SET online=0, actual=NULL")
     client = mqtt_worker.start()
     threading.Thread(target=asyncio.run, args=(coap_poller.run(),), daemon=True).start()
-    app.run(host="127.0.0.1", port=5000, use_reloader=False)
+    app.run(host=config.WEB_HOST, port=config.WEB_PORT, use_reloader=False)
